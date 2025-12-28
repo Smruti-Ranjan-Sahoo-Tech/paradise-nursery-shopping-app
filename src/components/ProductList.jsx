@@ -24,13 +24,43 @@ export default function ProductList(){
       if (data.results && Array.isArray(data.results)) {
         const processedPlants = data.results.map((plant, index) => ({
           id: `plant_${plant.id}`,
-          name: plant.name || 'Unknown Plant',
+          name: plant.name || `Plant ${index+1}`,
           description: plant.rank || 'Plant',
           price: Math.floor(Math.random() * 40) + 8,
           image: plant.default_photo?.medium_url || 'https://images.unsplash.com/photo-1469022563149-aa64dbd37dae?auto=format&fit=crop&w=800&q=60'
         }))
-        
-        setPlants(processedPlants)
+
+        // Group into categories and ensure at least 6 unique plants per category
+        const categories = ['Tropical', 'Succulents', 'Ferns']
+        const buckets = { Tropical: [], Succulents: [], Ferns: [] }
+
+        // Distribute fetched plants round-robin into the category buckets
+        processedPlants.forEach((p, i) => {
+          const cat = categories[i % categories.length]
+          buckets[cat].push(p)
+        })
+
+        // If any category has fewer than 6 items, fill with placeholders
+        categories.forEach(cat => {
+          while (buckets[cat].length < 6) {
+            const idx = buckets[cat].length + 1
+            buckets[cat].push({
+              id: `placeholder_${cat}_${idx}`,
+              name: `${cat} Plant ${idx}`,
+              description: cat,
+              price: Math.floor(Math.random() * 40) + 8,
+              image: 'https://images.unsplash.com/photo-1469022563149-aa64dbd37dae?auto=format&fit=crop&w=800&q=60'
+            })
+          }
+        })
+
+        // Flatten into a single array where each item has a category property
+        const withCategory = []
+        categories.forEach(cat => {
+          buckets[cat].forEach(p => withCategory.push({...p, category: cat}))
+        })
+
+        setPlants(withCategory)
       }
     } catch (err) {
       setError('Failed to load plants. Please try again.')
@@ -74,25 +104,35 @@ export default function ProductList(){
     )
   }
 
+  const categories = Array.from(new Set(plants.map(p => p.category)))
+
   return (
     <div className="container">
       <h2>Explore Our Plants</h2>
-      <div className="grid">
-        {plants.map(p => (
-          <div className="card" key={p.id}>
-            <img src={p.image} alt={p.name} />
-            <h4>{p.name}</h4>
-            <div className="card-description">{p.description}</div>
-            <div className="card-price">${p.price.toFixed(2)}</div>
-            <button 
-              onClick={() => handleAdd(p)} 
-              disabled={!!cartItems[p.id]}
-            > 
-              {cartItems[p.id] ? 'Added ✓' : 'Add to Cart'}
-            </button>
+      {categories.map(cat => (
+        <section key={cat} style={{marginBottom: '32px'}}>
+          <h3 style={{marginBottom: '12px'}}>{cat}</h3>
+          <div className="grid">
+            {plants.filter(p => p.category === cat).map(p => {
+              const { id, name, price, image, description } = p
+              return (
+                <div className="card" key={id}>
+                  <img src={image} alt={name} />
+                  <h4>{name}</h4>
+                  <div className="card-description">{description}</div>
+                  <div className="card-price">${price.toFixed(2)}</div>
+                  <button
+                    onClick={() => handleAdd(p)}
+                    disabled={!!cartItems[id]}
+                  >
+                    {cartItems[id] ? 'Added ✓' : 'Add to Cart'}
+                  </button>
+                </div>
+              )
+            })}
           </div>
-        ))}
-      </div>
+        </section>
+      ))}
     </div>
   )
 }
